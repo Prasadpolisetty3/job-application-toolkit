@@ -178,6 +178,35 @@
       .charcount { font-family: "IBM Plex Mono", monospace; font-size: .8rem; color: var(--muted); margin-top: 6px; }
       .charcount.over { color: var(--danger); font-weight: 700; }
 
+      /* ---------- Agent chain ---------- */
+      .agent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+      .agent-step {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 16px 18px;
+      }
+      .agent-head { display: flex; gap: 12px; align-items: flex-start; }
+      .agent-n {
+        flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+        background: var(--surface-2); display: grid; place-items: center;
+        font-family: "IBM Plex Mono", monospace; font-size: .85rem; font-weight: 600;
+      }
+      .agent-step.running .agent-n { background: var(--amber-soft); }
+      .agent-step.done .agent-n { background: var(--accent); color: var(--accent-ink); }
+      .agent-head strong { font-size: 1.02rem; }
+      .agent-head p { color: var(--muted); font-size: .9rem; }
+      .agent-status {
+        margin-left: auto; flex: 0 0 auto; font-size: .8rem; font-weight: 700;
+        padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-strong);
+        background: var(--surface-2); color: var(--muted); white-space: nowrap;
+      }
+      .agent-step.running .agent-status { background: var(--amber-soft); border-color: var(--amber); color: var(--ink); }
+      .agent-step.done .agent-status { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+      .agent-result { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+      .a-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; }
+      .a-links a { font-weight: 600; font-size: .92rem; text-decoration: none; padding: 4px 0; }
+      .a-links a:hover { text-decoration: underline; }
+      .btn[disabled] { opacity: .55; cursor: wait; }
+
       /* ---------- Job boards ---------- */
       .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
       .board {
@@ -262,10 +291,11 @@
     <div class="wrap">
 
       <header class="intro">
-        <h1>Five tools, one application at a time.</h1>
-        <p class="lede">Find a role, tailor your CV to it, write the cover letter, message the recruiter, and keep track of every deadline — each step below works from whatever you type into it. Nothing is pre-filled.</p>
+        <h1>Paste one job description. Five agents do the rest.</h1>
+        <p class="lede">Run the chained agents below: the Job Finder reads the advert and builds your board searches, the CV Tailor scores your CV against it, the Cover Letter and Recruiter Messenger agents draft from the same details, and the Tracker agent logs the application with a follow-up date. Prefer to work step by step? Each agent is also a tool of its own in the tabs. Nothing is pre-filled.</p>
         <nav class="steps" aria-label="Application steps">
-          <button type="button" data-goto="finder" aria-selected="true"><span class="n">1</span> Find jobs</button>
+          <button type="button" data-goto="agents" aria-selected="true"><span class="n">»</span> Run all agents</button>
+          <button type="button" data-goto="finder" aria-selected="false"><span class="n">1</span> Find jobs</button>
           <button type="button" data-goto="tailor" aria-selected="false"><span class="n">2</span> Tailor CV</button>
           <button type="button" data-goto="letter" aria-selected="false"><span class="n">3</span> Cover letter</button>
           <button type="button" data-goto="messenger" aria-selected="false"><span class="n">4</span> Message recruiter</button>
@@ -274,15 +304,166 @@
       </header>
 
       <div class="tabbar" role="tablist" aria-label="Tools">
-        <button type="button" role="tab" id="tab-finder" data-tab="finder" aria-selected="true" aria-controls="panel-finder">Job Finder</button>
+        <button type="button" role="tab" id="tab-agents" data-tab="agents" aria-selected="true" aria-controls="panel-agents">Run All Agents</button>
+        <button type="button" role="tab" id="tab-finder" data-tab="finder" aria-selected="false" aria-controls="panel-finder">Job Finder</button>
         <button type="button" role="tab" id="tab-tailor" data-tab="tailor" aria-selected="false" aria-controls="panel-tailor">CV Tailor</button>
         <button type="button" role="tab" id="tab-letter" data-tab="letter" aria-selected="false" aria-controls="panel-letter">Cover Letter</button>
         <button type="button" role="tab" id="tab-messenger" data-tab="messenger" aria-selected="false" aria-controls="panel-messenger">Recruiter Messenger</button>
         <button type="button" role="tab" id="tab-tracker" data-tab="tracker" aria-selected="false" aria-controls="panel-tracker">Tracker <span id="tab-count"></span></button>
       </div>
 
+      <!-- ============ RUN ALL AGENTS ============ -->
+      <section class="panel active" id="panel-agents" role="tabpanel" aria-labelledby="tab-agents">
+        <div class="panel-head">
+          <h2>Run all agents</h2>
+          <p>Paste the job description once, add the role details and your CV, and the five agents run in sequence — each one works from the same details, so nothing gets typed twice. Everything they produce also lands in the individual tools below, ready for you to edit.</p>
+        </div>
+
+        <div class="card">
+          <h3>The job</h3>
+          <p class="sub">The role you're applying for, and the full advert text.</p>
+          <div class="grid-form">
+            <label class="field"><span>Role title</span>
+              <input type="text" id="a-role" placeholder="Role title" autocomplete="off" /></label>
+            <label class="field"><span>Company</span>
+              <input type="text" id="a-company" placeholder="Company" autocomplete="off" /></label>
+            <label class="field"><span>Location <span class="opt">(town, city, or leave blank for UK-wide)</span></span>
+              <input type="text" id="a-location" placeholder="Location" autocomplete="off" /></label>
+            <label class="field"><span>Working pattern</span>
+              <select id="a-pattern">
+                <option value="">Auto-detect from the advert</option>
+                <option value="remote">Remote</option>
+                <option value="hybrid">Hybrid</option>
+                <option value="onsite">On-site</option>
+              </select></label>
+            <label class="field full"><span>Job description</span>
+              <textarea class="tall" id="a-jd" placeholder="Paste the full job description here — every agent works from this one paste"></textarea></label>
+          </div>
+          <div class="charcount" id="a-jd-count">0 words</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Your CV</h3>
+            <p class="sub">Paste your CV text — the CV Tailor agent scores this exact text against the advert above.</p>
+            <label class="field"><span class="sr-only">Your CV text</span>
+              <textarea class="tall" id="a-cv" placeholder="Paste your CV text here"></textarea></label>
+            <div class="charcount" id="a-cv-count">0 words</div>
+          </div>
+          <div class="card">
+            <h3>Your details</h3>
+            <p class="sub">Used by the Cover Letter and Recruiter Messenger agents. Only your name is required.</p>
+            <div class="grid-form" style="grid-template-columns:1fr;">
+              <label class="field"><span>Your full name</span>
+                <input type="text" id="a-name" placeholder="Your name" autocomplete="name" /></label>
+              <label class="field"><span>Email <span class="opt">(optional)</span></span>
+                <input type="email" id="a-email" placeholder="Email" autocomplete="email" /></label>
+              <label class="field"><span>Phone <span class="opt">(optional)</span></span>
+                <input type="tel" id="a-phone" placeholder="Phone" autocomplete="tel" /></label>
+              <label class="field"><span>Your current or most recent role <span class="opt">(optional)</span></span>
+                <input type="text" id="a-current" placeholder="Current or recent role" autocomplete="off" /></label>
+              <label class="field"><span>Recruiter or hiring manager's name <span class="opt">(optional — personalises the letter greeting and the message)</span></span>
+                <input type="text" id="a-recruiter" placeholder="Name, if you know it" autocomplete="off" /></label>
+              <label class="field"><span>Why this company? <span class="opt">(optional — one or two sentences in your own words, used in the letter)</span></span>
+                <textarea id="a-why" style="min-height:70px;" placeholder="What genuinely draws you to this company or team"></textarea></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="btnrow" style="margin: 2px 0 18px;">
+          <button type="button" class="btn" id="a-run">Run all agents</button>
+          <span class="msg" id="a-msg" role="status"></span>
+        </div>
+
+        <ol class="agent-list" id="a-list">
+          <li class="agent-step" id="a-step-1">
+            <div class="agent-head">
+              <span class="agent-n">1</span>
+              <div><strong>Job Finder agent</strong>
+                <p>Reads the advert for its key skills and working pattern, then builds live searches on the free UK job boards.</p></div>
+              <span class="agent-status" data-status>Waiting</span>
+            </div>
+            <div class="agent-result" data-result hidden>
+              <p id="a-f-extract"></p>
+              <div class="chips" id="a-f-skills"></div>
+              <div class="a-links" id="a-f-links"></div>
+              <div class="btnrow"><button type="button" class="btn small secondary" data-goto="finder">Open in Job Finder</button></div>
+            </div>
+          </li>
+          <li class="agent-step" id="a-step-2">
+            <div class="agent-head">
+              <span class="agent-n">2</span>
+              <div><strong>CV Tailor agent</strong>
+                <p>Scores your CV against the advert and lists the matched and missing keywords, with suggested wording.</p></div>
+              <span class="agent-status" data-status>Waiting</span>
+            </div>
+            <div class="agent-result" data-result hidden>
+              <div class="score-row">
+                <div class="score-num" id="a-t-score">–</div>
+                <div>
+                  <p id="a-t-summary"></p>
+                  <p class="hint" id="a-t-missed" style="margin-top:4px;"></p>
+                </div>
+              </div>
+              <div class="btnrow"><button type="button" class="btn small secondary" data-goto="tailor">Open the full breakdown</button></div>
+            </div>
+          </li>
+          <li class="agent-step" id="a-step-3">
+            <div class="agent-head">
+              <span class="agent-n">3</span>
+              <div><strong>Cover Letter agent</strong>
+                <p>Writes a full tailored letter from the advert, your details, and the strongest matching lines in your CV.</p></div>
+              <span class="agent-status" data-status>Waiting</span>
+            </div>
+            <div class="agent-result" data-result hidden>
+              <div class="output" id="a-l-out"></div>
+              <div class="btnrow">
+                <button type="button" class="btn small secondary" data-copy="a-l-out">Copy letter</button>
+                <button type="button" class="btn small secondary" data-goto="letter">Edit in Cover Letter</button>
+              </div>
+            </div>
+          </li>
+          <li class="agent-step" id="a-step-4">
+            <div class="agent-head">
+              <span class="agent-n">4</span>
+              <div><strong>Recruiter Messenger agent</strong>
+                <p>Drafts a short personalised LinkedIn message for this role, built from your best matching skills.</p></div>
+              <span class="agent-status" data-status>Waiting</span>
+            </div>
+            <div class="agent-result" data-result hidden>
+              <div class="output" id="a-m-out"></div>
+              <p class="hint" id="a-m-note" style="margin-top:8px;"></p>
+              <div class="btnrow">
+                <button type="button" class="btn small secondary" data-copy="a-m-out">Copy message</button>
+                <button type="button" class="btn small secondary" data-goto="messenger">More drafts in Messenger</button>
+              </div>
+            </div>
+          </li>
+          <li class="agent-step" id="a-step-5">
+            <div class="agent-head">
+              <span class="agent-n">5</span>
+              <div><strong>Tracker agent</strong>
+                <p>Adds the application to your tracker with today's date and a follow-up in seven days, ready for you to confirm.</p></div>
+              <span class="agent-status" data-status>Waiting</span>
+            </div>
+            <div class="agent-result" data-result hidden>
+              <p id="a-k-summary"></p>
+              <div class="btnrow">
+                <button type="button" class="btn small secondary" data-goto="tracker">Confirm in Tracker</button>
+                <button type="button" class="btn small danger" id="a-undo">Remove it again</button>
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="card" id="a-done" hidden style="margin-top:18px;">
+          <h3>All five agents have run</h3>
+          <p class="sub" style="margin-bottom:0;">Everything they produced is waiting in the tabs above, ready to edit. The letter and message are drafts — read them through before you send anything, and only keep CV keywords you can back up in an interview.</p>
+        </div>
+      </section>
+
       <!-- ============ 1. JOB FINDER ============ -->
-      <section class="panel active" id="panel-finder" role="tabpanel" aria-labelledby="tab-finder">
+      <section class="panel" id="panel-finder" role="tabpanel" aria-labelledby="tab-finder">
         <div class="panel-head">
           <h2>Job Finder</h2>
           <p>Type what you're looking for and where — the links below rebuild themselves into live searches on free UK job boards. No accounts or fees needed to search any of them.</p>
@@ -1020,6 +1201,198 @@
           setDraft("m-out-a", "m-count-a", a, 0);
           setDraft("m-out-b", "m-count-b", b, 0);
         }
+      });
+
+      /* ---------- Chained agents: Run all ---------- */
+      function topKeywords(text, limit) {
+        var freq = {};
+        tokens(text).forEach(function (t) { if (!STOP[t]) freq[t] = (freq[t] || 0) + 1; });
+        var words = tokens(text), bi = {};
+        for (var i = 0; i < words.length - 1; i++) {
+          if (STOP[words[i]] || STOP[words[i + 1]]) continue;
+          var b = words[i] + " " + words[i + 1];
+          bi[b] = (bi[b] || 0) + 1;
+        }
+        var phrases = Object.keys(bi).filter(function (b) { return bi[b] >= 2; })
+          .sort(function (a, b) { return bi[b] - bi[a]; }).slice(0, 10)
+          .map(function (b) { return { term: b, freq: bi[b] }; });
+        var singles = Object.keys(freq).sort(function (a, b) { return freq[b] - freq[a] || a.localeCompare(b); })
+          .slice(0, 30).map(function (t) { return { term: t, freq: freq[t] }; });
+        return phrases.concat(singles.filter(function (s) {
+          return !phrases.some(function (p) { return p.term.indexOf(s.term) !== -1 && s.freq <= 2; });
+        })).slice(0, limit || 24);
+      }
+      function detectPattern(jd) {
+        var t = jd.toLowerCase();
+        if (/\bhybrid\b/.test(t)) return "hybrid";
+        if (/\bremote\b|work from home|fully remote/.test(t)) return "remote";
+        if (/on-site|onsite|office-based|in the office/.test(t)) return "onsite";
+        return "";
+      }
+      function plusDaysStr(n) {
+        var d = new Date(); d.setDate(d.getDate() + n);
+        var m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+        return d.getFullYear() + "-" + m + "-" + day;
+      }
+      function fireInput(el) { el.dispatchEvent(new Event("input", { bubbles: true })); }
+      ["a-jd", "a-cv"].forEach(function (id) {
+        $(id).addEventListener("input", function () { $(id + "-count").textContent = wordCount($(id).value) + " words"; });
+      });
+      function setAgentStep(n, state) {
+        var el = $("a-step-" + n);
+        el.classList.remove("running", "done");
+        if (state) el.classList.add(state);
+        el.querySelector("[data-status]").textContent = state === "running" ? "Running…" : state === "done" ? "Done" : "Waiting";
+      }
+      function agentResult(n) { return $("a-step-" + n).querySelector("[data-result]"); }
+      var chainRunning = false;
+      var chainEntryId = null;
+      $("a-undo").addEventListener("click", function () {
+        if (chainEntryId == null) return;
+        applications = applications.filter(function (x) { return x.id !== chainEntryId; });
+        chainEntryId = null;
+        renderTracker();
+        $("a-k-summary").textContent = "Removed from the tracker — run the agents again or add it by hand in the Tracker tab whenever you're ready.";
+        $("a-undo").hidden = true;
+      });
+      $("a-run").addEventListener("click", function () {
+        if (chainRunning) return;
+        var role = val("a-role"), company = val("a-company"), location = val("a-location");
+        var jd = $("a-jd").value, cv = $("a-cv").value, name = val("a-name");
+        var missing = [];
+        if (!role) missing.push("role title");
+        if (!company) missing.push("company");
+        if (!name) missing.push("your name");
+        if (wordCount(jd) < 20) missing.push("the full job description");
+        if (wordCount(cv) < 20) missing.push("your CV");
+        if (missing.length) {
+          $("a-msg").textContent = "Still needed before the agents can run: " + missing.join(", ") + ".";
+          $("a-msg").className = "msg err";
+          return;
+        }
+        $("a-msg").textContent = ""; $("a-msg").className = "msg";
+        chainRunning = true;
+        $("a-run").disabled = true;
+        $("a-run").textContent = "Agents running…";
+        $("a-done").hidden = true;
+        for (var n = 1; n <= 5; n++) { setAgentStep(n, ""); agentResult(n).hidden = true; }
+        var ctx = { role: role, company: company, location: location, jd: jd, cv: cv, name: name,
+          keywords: [], matched: [], missed: [], score: 0, pattern: "" };
+        var steps = [
+          /* 1 — Job Finder agent */
+          function () {
+            ctx.keywords = topKeywords(jd, 24);
+            ctx.pattern = $("a-pattern").value || detectPattern(jd);
+            var skillWords = ctx.keywords.filter(function (k) { return k.term.indexOf(" ") === -1; })
+              .slice(0, 6).map(function (k) { return k.term; });
+            $("f-keywords").value = role;
+            $("f-location").value = location;
+            $("f-skills").value = skillWords.join(", ");
+            $("f-pattern").value = ctx.pattern;
+            renderBoards();
+            var patLabel = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" }[ctx.pattern] || "Not specified in the advert";
+            $("a-f-extract").innerHTML = "Extracted from the advert: <b>" + esc(role) + "</b> at <b>" + esc(company) + "</b>" +
+              (location ? " · " + esc(location) : " · UK-wide") + " · Working pattern: <b>" + esc(patLabel) + "</b>";
+            $("a-f-skills").innerHTML = ctx.keywords.slice(0, 12).map(function (k) {
+              return '<span class="chip">' + esc(k.term) + ' <span class="freq">×' + k.freq + "</span></span>";
+            }).join("");
+            $("a-f-links").innerHTML = BOARDS.map(function (b) {
+              return '<a href="' + esc(b.url(role, location, ctx.pattern)) + '" target="_blank" rel="noopener noreferrer">' + esc(b.name) + " ↗</a>";
+            }).join("");
+          },
+          /* 2 — CV Tailor agent */
+          function () {
+            $("t-jd").value = jd; $("t-cv").value = cv;
+            fireInput($("t-jd")); fireInput($("t-cv"));
+            $("t-analyse").click();
+            ctx.score = parseInt($("t-score").textContent, 10) || 0;
+            var cvLow = cv.toLowerCase();
+            ctx.matched = ctx.keywords.filter(function (k) { return cvLow.indexOf(k.term) !== -1; });
+            ctx.missed = ctx.keywords.filter(function (k) { return cvLow.indexOf(k.term) === -1; });
+            $("a-t-score").textContent = ctx.score + "%";
+            $("a-t-summary").textContent = ctx.matched.length + " of the advert's " + ctx.keywords.length +
+              " key terms already appear in your CV. Suggested wording for the gaps is waiting in the CV Tailor tab.";
+            $("a-t-missed").textContent = ctx.missed.length
+              ? "Missing: " + ctx.missed.slice(0, 8).map(function (k) { return k.term; }).join(", ") + (ctx.missed.length > 8 ? "…" : "")
+              : "Nothing missing — every key term is covered.";
+          },
+          /* 3 — Cover Letter agent */
+          function () {
+            var segs = [];
+            cv.split("\n").forEach(function (line) {
+              line.split(". ").forEach(function (s) {
+                var t = s.trim().replace(/^[-•*]\s*/, "");
+                if (t) segs.push(t);
+              });
+            });
+            var matchedTerms = ctx.matched.map(function (k) { return k.term; });
+            var picked = [];
+            segs.forEach(function (s) {
+              if (picked.length >= 5 || s.length < 25 || s.length > 220) return;
+              var low = s.toLowerCase();
+              if (matchedTerms.some(function (t) { return low.indexOf(t) !== -1; })) {
+                picked.push(s.charAt(0).toUpperCase() + s.slice(1));
+              }
+            });
+            if (picked.length < 2 && matchedTerms.length) {
+              picked = ["Experience with " + matchedTerms.slice(0, 5).join(", ") + ", evidenced across my recent roles and projects."];
+            }
+            $("l-role").value = role; $("l-company").value = company;
+            $("l-manager").value = val("a-recruiter");
+            $("l-name").value = name; $("l-email").value = val("a-email"); $("l-phone").value = val("a-phone");
+            $("l-current").value = val("a-current");
+            $("l-points").value = picked.join("\n");
+            $("l-why").value = val("a-why");
+            $("l-generate").click();
+            $("a-l-out").innerText = $("l-out").innerText;
+          },
+          /* 4 — Recruiter Messenger agent */
+          function () {
+            var recruiter = val("a-recruiter");
+            $("m-channel").value = "inmail";
+            $("m-theirname").value = recruiter || "there";
+            $("m-yourname").value = name;
+            $("m-role").value = role; $("m-company").value = company;
+            $("m-hook").value = ctx.matched.length
+              ? "hands-on experience with " + ctx.matched.slice(0, 3).map(function (k) { return k.term; }).join(", ")
+              : "";
+            $("m-status").value = "applied";
+            $("m-generate").click();
+            $("a-m-out").textContent = $("m-out-a").textContent;
+            $("a-m-note").textContent = recruiter
+              ? "Addressed to " + recruiter + ". Two more angles — including a 300-character connection note — are in the Messenger tab."
+              : "No recruiter name was given, so the draft uses a general greeting. Add a name in the Messenger tab to personalise it.";
+          },
+          /* 5 — Tracker agent */
+          function () {
+            var entry = { company: company, role: role, location: location, link: "", status: "Applied",
+              applied: todayStr(), deadline: "", followup: plusDaysStr(7),
+              notes: "Added by the Run All Agents chain · CV match " + ctx.score + "% against the advert." };
+            addApplication(entry);
+            chainEntryId = entry.id;
+            $("a-undo").hidden = false;
+            $("a-k-summary").innerHTML = "<b>" + esc(role) + "</b> at <b>" + esc(company) + "</b> added as Applied on " +
+              esc(fmtDate(todayStr())) + ", with a follow-up set for " + esc(fmtDate(plusDaysStr(7))) +
+              ". Check it in the Tracker tab and adjust the status or dates if they don't fit.";
+          }
+        ];
+        (function runStep(idx) {
+          if (idx >= steps.length) {
+            chainRunning = false;
+            $("a-run").disabled = false;
+            $("a-run").textContent = "Run all agents again";
+            $("a-done").hidden = false;
+            $("a-done").scrollIntoView({ behavior: "smooth", block: "nearest" });
+            return;
+          }
+          setAgentStep(idx + 1, "running");
+          setTimeout(function () {
+            steps[idx]();
+            setAgentStep(idx + 1, "done");
+            agentResult(idx + 1).hidden = false;
+            runStep(idx + 1);
+          }, idx === 0 ? 80 : 450);
+        })(0);
       });
 
       /* ---------- 5. Tracker ---------- */
